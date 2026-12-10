@@ -1,0 +1,55 @@
+name: FinTimes non-publishing packaging render QA
+on:
+  push:
+    branches: [codex/fintimes-packaging-render-qa]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: nitutravels/fintimesnews-automation
+          ref: 470125a05d934f85e4ddc714b661c3efce7540a2
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install local render dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python -m pip install -r private/requirements-v4.txt
+          python -m piper.download_voices --data-dir "$RUNNER_TEMP/voice" en_US-ljspeech-high
+      - name: Render a synthetic three-minute fixture without publishing
+        working-directory: private
+        env:
+          VOICE: ${{ runner.temp }}/voice/en_US-ljspeech-high.onnx
+        run: |
+          PYTHONPATH=tests python - <<'PY'
+          import os
+          from test_editions import story
+          from fintimes_v4.edition import choose
+          from fintimes_v4.edition_policy import ready_story
+          from fintimes_v4.editorial import approve
+          from fintimes_v4.render import render
+          item=ready_story(choose([story(i) for i in range(3)]),'long')
+          approve(item,'Synthetic test only')
+          render(item,'output/packaging-render-qa',os.environ['VOICE'])
+          PY
+      - name: Save test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fintimes-packaging-render-qa
+          path: |
+            private/output/packaging-render-qa/qc.json
+            private/output/packaging-render-qa/packaging_options.json
+            private/output/packaging-render-qa/thumbnail*.jpg
+            private/output/packaging-render-qa/FinTimes_Edition.mp4
+          retention-days: 2
+          if-no-files-found: warn
