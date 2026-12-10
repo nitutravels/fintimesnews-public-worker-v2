@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: nitutravels/fintimesnews-automation
-          ref: 470125a05d934f85e4ddc714b661c3efce7540a2
+          ref: e64bc3adee87413ff7fe08886aaae9dddae61b7b
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           path: private
           persist-credentials: false
